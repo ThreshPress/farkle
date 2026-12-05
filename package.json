@@ -1,0 +1,9 @@
+{
+  "name": "farkle-tavern-dice",
+  "version": "1.0.0",
+  "description": "A family-friendly 3D Farkle game. TV host screen, phones join by QR code.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test/logic.test.js && node test/physics.test.js && node test/server.test.js && node test/shim.test.js", "build": "python3 build/build.py" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
