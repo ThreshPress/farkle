@@ -3911,7 +3911,7 @@ class World {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 1, .5, 1400);
     this.camera.position.set(0, 24, 44);
-    this.quality = store.get('quality', (SMALL() || (navigator.hardwareConcurrency || 8) <= 4) ? 'medium' : 'high');
+    this.quality = store.get('quality2', (SMALL() || (navigator.hardwareConcurrency || 8) <= 4) ? 'low' : 'medium');
     this.locs = {}; this.envs = {}; this.loc = null;
     this.seats = []; this.play = null; this.active = -1; this.t = 0;
     this.cam = { mode: 'title', pos: new THREE.Vector3(0, 24, 44), look: new THREE.Vector3(0, 2, 0), tpos: new THREE.Vector3(), tlook: new THREE.Vector3(), focus: -1, orbit: 0 };
@@ -3931,13 +3931,12 @@ class World {
   }
   applyQuality() {
     const q = this.quality, r = this.renderer;
-    const pr = Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.4 : 1);
-    r.setPixelRatio(pr); PIXR.value = pr;
+    const pr = this.pixr(); r.setPixelRatio(pr); PIXR.value = pr;
     r.shadowMap.type = q === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     if (this.composer) { this.composer.dispose && this.composer.dispose(); this.composer = null; }
     if (q !== 'low') {
       const caps = r.capabilities;
-      const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: caps.isWebGL2 && q === 'high' ? 4 : 0 });
+      const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: caps.isWebGL2 && q === 'high' ? 2 : 0 });
       const c = this.composer = new EffectComposer(r, rt);
       c.addPass(new RenderPass(this.scene, this.camera));
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .5, .55, this.bloomTh || .92);
@@ -3945,12 +3944,15 @@ class World {
       this.grade = new ShaderPass(GradeShader); c.addPass(this.grade);
       c.addPass(new OutputPass());
     }
-    if (this.loc && this.loc.key) { const ms = q === 'high' ? 2048 : 1024; if (this.loc.key.shadow.mapSize.x !== ms) { this.loc.key.shadow.mapSize.set(ms, ms); if (this.loc.key.shadow.map) { this.loc.key.shadow.map.dispose(); this.loc.key.shadow.map = null; } } }
+    if (this.loc && this.loc.key) { const ms = q === 'high' ? 1024 : 512; if (this.loc.key.shadow.mapSize.x !== ms) { this.loc.key.shadow.mapSize.set(ms, ms); if (this.loc.key.shadow.map) { this.loc.key.shadow.map.dispose(); this.loc.key.shadow.map = null; } } }
     this.resize();
-    store.set('quality', q);
+    store.set('quality2', q);
   }
+  // pixel ratio chosen from a pixel budget so big TVs and 4K screens don't render millions of pixels per frame
+  pixr() { const q = this.quality, w = innerWidth, h = innerHeight, budget = q === 'high' ? 2.2e6 : q === 'medium' ? 1.1e6 : .65e6; return Math.max(.5, Math.min(devicePixelRatio || 1, q === 'high' ? 2 : 1.25, Math.sqrt(budget / (w * h)))); }
   resize() {
     const w = innerWidth, h = innerHeight;
+    this.renderer.setPixelRatio(this.pixr()); PIXR.value = this.renderer.getPixelRatio();
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.fov = w / h < .9 ? 55 : 40; this.camera.updateProjectionMatrix();
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
@@ -4262,7 +4264,7 @@ class World {
     catch (err) { console.error(err); if (this.quality !== 'low') { this.quality = 'low'; this.applyQuality(); } }
     // adaptive quality
     const F = this.fps; F.acc += dt; F.n++;
-    if (F.acc > 3) { const fps = F.n / F.acc; F.acc = 0; F.n = 0; if (fps < 32 && !document.hidden) F.low++; else F.low = 0; if (F.low >= 2 && this.quality !== 'low') { this.quality = this.quality === 'high' ? 'medium' : 'low'; this.applyQuality(); F.low = 0; UI.toast('Graphics lowered for smoother play'); } }
+    if (F.acc > 1.5) { const fps = F.n / F.acc; F.acc = 0; F.n = 0; if (fps < 40 && !document.hidden) F.low++; else F.low = 0; if (F.low >= 2 && this.quality !== 'low') { this.quality = this.quality === 'high' ? 'medium' : 'low'; this.applyQuality(); F.low = 0; UI.toast('Graphics lowered for smoother play'); } }
   }
   updateTags() {
     const w = innerWidth, h = innerHeight;
